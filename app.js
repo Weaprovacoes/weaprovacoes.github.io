@@ -120,7 +120,7 @@ function widget(classe, rotulo, valor, detalhe, ir) {
 }
 
 /* ---------- Comunicação com o Google Apps Script ---------- */
-const SEM_SINCRONIA = ['dadosEquipe', 'dadosInflu', 'entrar', 'sair', 'lerAvisos', 'sincronizar'];
+const SEM_SINCRONIA = ['dadosEquipe', 'dadosInflu', 'entrar', 'sair', 'lerAvisos', 'sincronizar', 'baixarPdf'];
 let pendentes = 0;
 function ocupando(n) { pendentes += n; document.body.classList.toggle('carregando', pendentes > 0); }
 async function pedir(fn, args) {
@@ -381,8 +381,8 @@ function renderEquipe() {
   const itensGrupos = GRUPOS.map((g, i) => ({nome: g.replace('SuperEDS ', ''), icone: GRUPO_ICONE[i],
     n: dados.infs.filter(f => f.grupo === g).length, on: tela === 'painel' && aba === i, ir: () => irPara('painel', i)}));
   const secoes = APP
-    ? [['', [{nome: 'Meninas', icone: 'pessoas', on: tela === 'painel', ir: () => irPara('painel')}, itemRevisar, itemBriefings, itemAdd, itemEquipe]]]
-    : [['Trabalho', [itemRevisar, itemBriefings]], ['Grupos', itensGrupos], ['', [itemAdd, itemEquipe]]];
+    ? [['', [{nome: 'Meninas', icone: 'pessoas', on: tela === 'painel', ir: () => irPara('painel')}, itemRevisar, itemBriefings].concat(dados.eu.master ? [itemAdd] : [], [itemEquipe])]]
+    : [['Trabalho', [itemRevisar, itemBriefings]], ['Grupos', itensGrupos], ['', dados.eu.master ? [itemAdd, itemEquipe] : [itemEquipe]]];
 
   let p;
   if (tela === 'revisar') {
@@ -408,7 +408,7 @@ function renderEquipe() {
           : h('div', {class: 'vazio'}, h('div', {class: 'vazio-icone'}, I('check')), h('p', null, verTodos ? 'Ninguém enviou nada neste mês ainda.' : 'Tudo em dia. Nada esperando análise.'))
       ]};  } else if (tela === 'equipe') {
     p = {trilha: 'Acessos da equipe', icone: 'cadeado', titulo: 'Acessos da equipe', sub: 'Quem tem login para entrar no painel interno.', conteudo: telaEquipe()};
-  } else if (tela === 'adicionar') {
+  } else if (tela === 'adicionar' && dados.eu.master) {
     p = {trilha: 'Importar e adicionar', icone: 'importar', titulo: 'Importar e adicionar', sub: 'Um nome por linha (ou nome, login, grupo). Quem vier sem login ganha we.nome.sobrenome e uma senha.', conteudo: formAdicionar()};
   } else if (tela === 'briefings') {
     p = {trilha: 'Briefings', icone: 'documento', titulo: 'Briefings', sub: 'Publique o briefing de ' + nomeMes(mes) + '. Cada pessoa do grupo recebe um aviso.', conteudo: telaBriefings()};
@@ -418,7 +418,7 @@ function renderEquipe() {
       conteudo: tabela(g, por, nRevisar)};
   }
   p.secoes = secoes;
-  p.rodape = [h('div', {class: 'rotulo'}, 'Conectado como'), h('div', {class: 'conectado'}, h('strong', null, dados.eu.nome), h('small', null, dados.eu.email))];
+  p.rodape = [h('div', {class: 'rotulo'}, 'Conectado como'), h('div', {class: 'conectado'}, h('strong', null, dados.eu.nome), h('small', null, dados.eu.email + (dados.eu.master ? ' · Master' : '')))];
 
   const aberta = ficha && nomes[ficha];
   if (aberta) p.painel = painelFicha(aberta, por[aberta.token] || []);
@@ -477,7 +477,6 @@ function painelFicha(f, es) {
   const inGrupo = h('select', {class: 'discreto', 'aria-label': 'Grupo', onchange: marcarSujo}, GRUPOS.map(g => h('option', {value: g, selected: g === f.grupo}, g)));
   const convite = base + 'index.html';
   const b0 = es[0] || {};
-  const inBrief = h('input', {class: 'discreto', value: b0.briefing || '', placeholder: 'Colar link…', 'aria-label': 'Link do briefing', oninput: marcarSujo});
   const inPrazo = h('input', {class: 'discreto', type: 'date', value: b0.prazo || '', 'aria-label': 'Data de entrega', oninput: marcarSujo});
   const caixaLink = h('div');
   const btCopiar = h('button', {class: 'secundario', onclick: async () => {
@@ -504,6 +503,8 @@ function painelFicha(f, es) {
     acao(e.currentTarget, 'removerInfluenciadora', [CHAVE, f.token], f.nome + ' removida');
   }}, 'Remover do projeto');
 
+  const master = dados.eu.master;
+  if (!master) [inNome, inEmail, inGrupo].forEach(c => { c.disabled = true; });
   return h('div', {class: 'fundo', onclick: e => { if (e.target === e.currentTarget) fecharFicha(); }},
     h('section', {class: 'ficha', role: 'dialog', 'aria-label': f.nome},
       h('div', {class: 'ficha-topo'}, h('button', {class: 'fantasma', onclick: fecharFicha}, APP ? '‹ Voltar' : '» Fechar'), btCopiar),
@@ -515,18 +516,17 @@ function painelFicha(f, es) {
         prop('email', 'Login', inEmail),
         prop('pessoas', 'Grupo', inGrupo),
         prop('chave', 'Acesso', h('span', {class: 'tag ' + (f.conta ? 'verde' : 'cinza')}, f.conta ? 'Login criado' : 'Sem login')),
-        h('button', {class: 'secundario', onclick: e => acao(e.currentTarget, 'editarInfluenciadora', [CHAVE, f.token, inNome.value, inGrupo.value, inEmail.value], 'Dados salvos')}, 'Salvar dados'),
-        btSenha, caixaSenha,
+        master && h('button', {class: 'secundario', onclick: e => acao(e.currentTarget, 'editarInfluenciadora', [CHAVE, f.token, inNome.value, inGrupo.value, inEmail.value], 'Dados salvos')}, 'Salvar dados'),
+        master && btSenha, caixaSenha,
         prop('grafico', 'Publicados', progresso(es)),
-        prop('documento', 'Briefing', [inBrief, lnk(b0.briefing, 'Abrir')]),
         prop('calendario', 'Entrega até', inPrazo),
-        h('button', {class: 'secundario', onclick: e => acao(e.currentTarget, 'salvarBriefing', [CHAVE, f.token, mes, inBrief.value, inPrazo.value], 'Briefing salvo')}, 'Salvar briefing e prazo'),
+        h('button', {class: 'secundario', onclick: e => acao(e.currentTarget, 'salvarBriefing', [CHAVE, f.token, mes, '', inPrazo.value], 'Prazo salvo')}, 'Salvar prazo desta pessoa'),
         h('h3', null, 'Entregas'),
         es.map(e => h('article', {class: 'bloco'},
           h('div', {class: 'bloco-topo'}, h('strong', null, e.entrega), tag(e.status)),
           h('div', {class: 'fraco'}, e.plataforma),
           conteudoEntrega(e), acoesEntrega(e))),
-        h('div', {class: 'ficha-fim'}, btRem))));
+        master && h('div', {class: 'ficha-fim'}, btRem))));
 }
 
 function conteudoEntrega(e) {
@@ -626,26 +626,68 @@ function resultadoAcessos() {
     ] : null);
 }
 
+// lê o PDF escolhido como base64 para enviar ao servidor
+function lerPdf(arquivo) {
+  return new Promise((ok, erro) => {
+    if (!/\.pdf$/i.test(arquivo.name) && arquivo.type !== 'application/pdf') return erro(new Error('Escolha um arquivo PDF.'));
+    if (arquivo.size > 5 * 1024 * 1024) return erro(new Error('O PDF precisa ter no máximo 5 MB.'));
+    const leitor = new FileReader();
+    leitor.onload = () => ok({ nome: arquivo.name, dados: String(leitor.result).split(',')[1] });
+    leitor.onerror = () => erro(new Error('Não consegui ler o arquivo.'));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+const pdfsProntos = {};  // PDFs já baixados, para abrir de novo na hora
+function botaoPdf(grupo, nome) {
+  const caixa = h('div', {class: 'acoes'});
+  const chave = grupo + '|' + mes + '|' + nome;
+  const pronto = () => caixa.replaceChildren(
+    h('a', {class: 'botao primario', href: pdfsProntos[chave], target: '_blank', rel: 'noopener', download: nome}, I('documento'), ' Abrir PDF'));
+  if (pdfsProntos[chave]) pronto();
+  else caixa.append(h('button', {class: 'primario', onclick: async ev => {
+    const b = ev.currentTarget; b.disabled = true; b.textContent = 'Carregando…';
+    try {
+      const a = await chamar('baixarPdf', CHAVE, mes, grupo);
+      const bytes = Uint8Array.from(atob(a.dados), c => c.charCodeAt(0));
+      pdfsProntos[chave] = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
+      pronto();
+    } catch (e) { toast(msgErro(e), true); b.disabled = false; b.textContent = 'Baixar briefing'; }
+  }}, I('importar'), ' Baixar briefing (PDF)'));
+  return caixa;
+}
+
 function telaBriefings() {
   const grupo = h('select', {'aria-label': 'Para quem', onchange: marcarSujo}, ['Todos'].concat(GRUPOS).map(g => h('option', {value: g}, g === 'Todos' ? 'Os dois grupos' : g)));
-  const link = h('input', {type: 'url', placeholder: 'Link do briefing (Drive, Docs…)', 'aria-label': 'Link', oninput: marcarSujo});
-  const hoje = new Date().toLocaleDateString('en-CA');
+  const arquivo = h('input', {type: 'file', accept: 'application/pdf,.pdf', 'aria-label': 'PDF do briefing', onchange: marcarSujo});
   const [ano, m] = mes.split('-').map(Number);
-  const envio = h('input', {type: 'date', value: hoje, 'aria-label': 'Briefing enviado em', oninput: marcarSujo});
+  const prazo = h('input', {type: 'date', 'aria-label': 'Prazo de entrega', oninput: marcarSujo});
   // padrão: dia 30 do mês seguinte (ou o último dia, se o mês for menor)
   const fim = new Date(ano, m, Math.min(30, new Date(ano, m + 1, 0).getDate()));
   const publicar = h('input', {type: 'date', value: fim.toLocaleDateString('en-CA'), 'aria-label': 'Publicar até', oninput: marcarSujo});
-  const drive = h('input', {type: 'url', placeholder: 'Link da pasta do Drive onde elas sobem os vídeos', 'aria-label': 'Pasta do Drive', oninput: marcarSujo});
+  const drive = h('input', {type: 'url', placeholder: 'Pasta do Drive para os vídeos (opcional)', 'aria-label': 'Pasta do Drive', oninput: marcarSujo});
   const texto = h('textarea', {rows: '5', placeholder: 'Orientações: o que enviar, falas, cuidados…', 'aria-label': 'Orientações', oninput: marcarSujo});
+  const publicarAgora = async ev => {
+    const b = ev.currentTarget;
+    try {
+      const pdf = arquivo.files[0] ? await lerPdf(arquivo.files[0]) : null;
+      if (!prazo.value) { toast('Escolha o prazo de entrega.', true); return; }
+      b.textContent = 'Publicando…';
+      const ok = await acao(b, 'publicarBriefing', [CHAVE, grupo.value, mes, pdf, prazo.value, texto.value, publicar.value, drive.value], 'Briefing publicado');
+      if (!ok) b.textContent = 'Publicar briefing';
+    } catch (e) { toast(msgErro(e), true); }
+  };
   return [
-    h('div', {class: 'linha-form coluna cheia'}, grupo, link, drive,
-      h('label', {class: 'fraco'}, 'Briefing enviado em (2 vídeos vencem em 5 dias, os outros 2 em 7)'), envio,
-      h('label', {class: 'fraco'}, 'Publicar todos até'), publicar, texto,
-      h('button', {class: 'primario', onclick: ev => acao(ev.currentTarget, 'publicarBriefing', [CHAVE, grupo.value, mes, link.value, envio.value, texto.value, publicar.value, drive.value], 'Briefing publicado')}, I('documento'), ' Publicar briefing')),
+    h('div', {class: 'linha-form coluna cheia'}, grupo,
+      h('label', {class: 'fraco'}, 'PDF do briefing (até 5 MB)'), arquivo,
+      h('label', {class: 'fraco'}, 'Prazo para entregar os vídeos'), prazo,
+      h('label', {class: 'fraco'}, 'Publicar todos até'), publicar, drive, texto,
+      h('button', {class: 'primario', onclick: publicarAgora}, I('documento'), ' Publicar briefing')),
     h('h3', null, 'Publicados neste mês'),
     dados.briefings.length ? dados.briefings.map(b => h('article', {class: 'bloco'},
-      h('div', {class: 'bloco-topo'}, h('strong', null, b.grupo), b.envio ? h('span', {class: 'tag amarelo'}, 'Enviado ' + dataBR(b.envio)) : null),
-      b.texto ? h('p', {class: 'pre'}, b.texto) : null, lnk(b.link, 'Abrir briefing')))
+      h('div', {class: 'bloco-topo'}, h('strong', null, b.grupo), b.prazo ? h('span', {class: 'tag amarelo'}, 'Entregar até ' + dataBR(b.prazo)) : null),
+      b.pdfnome ? h('p', {class: 'fraco'}, b.pdfnome) : null,
+      b.texto ? h('p', {class: 'pre'}, b.texto) : null,
+      b.pdfnome ? botaoPdf(b.grupo, b.pdfnome) : null))
       : h('p', {class: 'fraco'}, 'Nenhum briefing publicado ainda.')
   ];
 }
@@ -664,16 +706,17 @@ function telaEquipe() {
   const atual = h('input', {type: 'password', placeholder: 'Senha atual', 'aria-label': 'Senha atual', autocomplete: 'current-password', oninput: marcarSujo});
   const nova = h('input', {type: 'password', placeholder: 'Senha nova (8 ou mais)', 'aria-label': 'Senha nova', autocomplete: 'new-password', oninput: marcarSujo});
   return [
-    h('div', {class: 'linha-form'}, novo, h('button', {class: 'primario', onclick: ev => gerar(ev, 'liberarEquipe', novo.value)}, 'Criar acesso')),
+    dados.eu.master ? h('div', {class: 'linha-form'}, novo, h('button', {class: 'primario', onclick: ev => gerar(ev, 'liberarEquipe', novo.value)}, 'Criar acesso'))
+      : h('p', {class: 'fraco'}, 'Só os administradores master criam, removem acessos e trocam senhas de outras pessoas.'),
     resultado,
     h('h3', null, 'Quem tem acesso'),
     dados.equipe.map(p => {
       let conf = false;
       return h('div', {class: 'bloco'}, h('div', {class: 'bloco-topo'},
-        h('div', null, h('strong', null, p.nome || 'Ainda não entrou'), h('small', null, p.login)),
-        p.login === dados.eu.email ? h('span', {class: 'tag azul'}, 'Você') : h('div', {class: 'acoes'},
+        h('div', null, h('strong', null, p.nome || 'Ainda não entrou'), h('small', null, p.login + (p.master ? ' · Master' : ''))),
+        p.login === dados.eu.email ? h('span', {class: 'tag azul'}, 'Você') : dados.eu.master && h('div', {class: 'acoes'},
           h('button', {class: 'secundario', onclick: ev => gerar(ev, 'novaSenhaEquipe', p.login)}, 'Nova senha'),
-          h('button', {class: 'texto perigo', onclick: ev => {
+          !p.master && h('button', {class: 'texto perigo', onclick: ev => {
             if (!conf) { conf = true; ev.currentTarget.textContent = 'Clique de novo para remover'; return; }
             acao(ev.currentTarget, 'removerEquipe', [CHAVE, p.login], 'Acesso removido');
           }}, 'Remover'))));
@@ -712,7 +755,7 @@ function cabecaPerfil() {
 }
 function itemAviso(a) {
   const d = new Date(a.criado);
-  return h('div', {class: 'aviso' + (a.lido ? '' : ' novo')}, I(/atras|3 dias do prazo/.test(a.texto) ? 'alerta' : (/^Ajuste/.test(a.texto) ? 'lapis' : (/aprovado/.test(a.texto) ? 'check' : 'documento'))),
+  return h('div', {class: 'aviso' + (a.lido ? '' : ' novo')}, I(!/^Novo briefing/.test(a.texto) && /atras|prazo/.test(a.texto) ? 'alerta' : (/^Ajuste/.test(a.texto) ? 'lapis' : (/aprovado/.test(a.texto) ? 'check' : 'documento'))),
     h('div', null, h('p', {class: 'pre'}, a.texto), h('small', null, isNaN(d) ? '' : d.toLocaleDateString('pt-BR'))));
 }
 function formSenha() {
@@ -756,11 +799,10 @@ function renderInflu() {
   if (tela === 'briefing') {
     montar({trilha: 'Briefing', icone: 'documento', titulo: 'Briefing de ' + nomeMes(mes), secoes: secoes,
       conteudo: [
-        prop('documento', 'Arquivo', ehLink(br.link) ? lnk(br.link, 'Abrir briefing') : h('span', {class: 'fraco'}, 'Ainda não liberado')),
-        prop('calendario', '2 primeiros', br.prazo1 ? 'até ' + dataBR(br.prazo1) : '5 dias após o briefing'),
-        prop('calendario', '2 restantes', br.prazo2 ? 'até ' + dataBR(br.prazo2) : '7 dias após o briefing'),
+        br.pdf ? botaoPdf(dados.grupo, br.pdf) : prop('documento', 'Arquivo', h('span', {class: 'fraco'}, 'Ainda não liberado')),
+        prop('calendario', 'Entregar até', br.prazo ? dataBR(br.prazo) : h('span', {class: 'fraco'}, 'A definir')),
         prop('check', 'Publicar até', br.publicar ? dataBR(br.publicar) : h('span', {class: 'fraco'}, 'A definir')),
-        prop('importar', 'Drive', ehLink(br.drive) ? lnk(br.drive, 'Abrir a pasta para subir os vídeos') : h('span', {class: 'fraco'}, 'Ainda não liberado')),
+        ehLink(br.drive) ? prop('importar', 'Drive', lnk(br.drive, 'Abrir a pasta para subir os vídeos')) : null,
         h('p', null, 'Nomeie cada arquivo conforme o canal e avise no grupo oficial do time depois de enviar. O retorno sai em até 5 dias úteis.'),
         br.texto ? [h('h3', null, 'Orientações'), h('p', {class: 'pre'}, br.texto)] : null,
         h('h3', null, 'O que entregar'),
@@ -787,7 +829,7 @@ function renderInflu() {
           h('div', null, h('span', {class: 'widget-rotulo'}, 'Publicados'), h('span', {class: 'widget-detalhe'}, pub + ' de 4 entregas'))),
         widget('w-passo', 'Próximo passo', passo, proxima ? 'toque para abrir' : '',
           proxima ? () => { toggles[proxima.id] = true; render(); const el = root.querySelector('details[data-id="' + CSS.escape(proxima.id) + '"]'); if (el) el.scrollIntoView({behavior: 'smooth', block: 'center'}); } : null),
-        widget('w-briefing', 'Briefing', ehLink(br.link) || br.texto ? 'Ver' : 'Em breve', br.publicar ? 'Publicar até ' + dataBR(br.publicar) : '', () => irPara('briefing'))),
+        widget('w-briefing', 'Briefing', br.pdf || br.texto ? 'Ver' : 'Em breve', br.prazo ? 'Entregar até ' + dataBR(br.prazo) : '', () => irPara('briefing'))),
       h('h3', null, 'Entregas'),
       ehLink(br.drive) ? h('p', null, lnk(br.drive, 'Abrir a pasta do Drive')) : null,
       es.map(e => itemInflu(e, proxima && proxima.id === e.id)),

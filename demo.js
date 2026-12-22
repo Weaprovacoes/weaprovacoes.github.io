@@ -10,6 +10,7 @@ const ENTREGAS = [
 // contas fictícias, só para a demonstração
 const EXEMPLO = { equipe: 'we.equipe.demo', menina: 'we.ana.exemplo' };
 const SENHA_EXEMPLO = 'demo12345';
+const MASTERS = ['we.equipe.demo', 'we.equipe01', 'we.equipe02', 'we.equipe03', 'we.equipe04'];
 let memoria = null;
 
 function inicial() {
@@ -88,7 +89,12 @@ function sessao(db, s, papel) {
 function equipe(db, s) {
   const x = sessao(db, s, 'equipe');
   const nome = db.usuarios['equipe|' + x.email].nome;
-  return { email: x.email, nome: nome || x.email, semNome: !nome };
+  return { email: x.email, nome: nome || x.email, semNome: !nome, master: MASTERS.includes(x.email) };
+}
+function master(db, s) {
+  const eu = equipe(db, s);
+  if (!eu.master) throw new Error('Só um administrador master pode fazer isso.');
+  return eu;
 }
 function menina(db, s) {
   const x = sessao(db, s, 'menina');
@@ -103,22 +109,26 @@ function entrega(db, id, token) {
 }
 
 const somar = (data, dias) => new Date(Date.parse(data) + dias * 86400000).toISOString().slice(0, 10);
-// mesmos marcos do servidor: 3, 5 e 7 dias de atraso
+// mesmos marcos do servidor: véspera, dia e 1, 3, 5 e 7 dias de atraso
 function atrasos(db, ents, mes) {
   const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   ents.forEach(e => {
     const f = db.infs.find(i => i.token === e.token);
     if (!f) return;
     const b = db.briefings.find(x => x.mes === mes && x.grupo === f.grupo) || {};
-    e.limite = e.status === 'Aprovado' ? (b.publicar || '') : (e.prazo || (b.envio ? somar(b.envio, /^Reels/.test(e.entrega) ? 5 : 7) : ''));
+    e.limite = e.status === 'Aprovado' ? (b.publicar || '') : (e.prazo || b.prazo || '');
     e.atraso = 0;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.limite) || !['Aguardando envio', 'Ajustes', 'Aprovado'].includes(e.status)) return;
-    e.atraso = Math.max(0, Math.round((Date.parse(hoje) - Date.parse(e.limite)) / 86400000));
-    const marco = e.atraso >= 7 ? 7 : (e.atraso >= 5 ? 5 : (e.atraso >= 3 ? 3 : 0));
+    const dias = Math.round((Date.parse(hoje) - Date.parse(e.limite)) / 86400000);
+    e.atraso = Math.max(0, dias);
+    const marco = [7, 5, 3, 1, 0, -1].find(m => dias >= m);
     const id = 'atraso-' + e.id + '-' + marco + '-' + e.limite;
-    if (!marco || db.avisos.some(a => a.id === id)) return;
+    if (marco === undefined || db.avisos.some(a => a.id === id)) return;
     const nome = f.nome.split(' ')[0], dia = e.limite.slice(8) + '/' + e.limite.slice(5, 7);
-    const texto = marco === 3 ? 'Oi, ' + nome + '! Passaram 3 dias do prazo do seu ' + e.entrega + ' (' + dia + '). Envie assim que puder.'
+    const texto = marco === -1 ? 'Oi, ' + nome + '! O prazo do seu ' + e.entrega + ' está vencendo: é amanhã (' + dia + ').'
+      : marco === 0 ? nome + ', o prazo do seu ' + e.entrega + ' vence hoje (' + dia + '). Envie o quanto antes.'
+      : marco === 1 ? nome + ', o prazo do seu ' + e.entrega + ' (' + dia + ') passou. Envie hoje.'
+      : marco === 3 ? 'Oi, ' + nome + '! Passaram 3 dias do prazo do seu ' + e.entrega + ' (' + dia + '). Envie assim que puder.'
       : marco === 5 ? nome + ', já são 5 dias de atraso no seu ' + e.entrega + ' (prazo ' + dia + '). Priorize o envio hoje.'
       : 'Atenção, ' + nome + ': seu ' + e.entrega + ' está 7 dias atrasado (prazo ' + dia + ') e a campanha está esperando por você. Poste o conteúdo e envie o link hoje. Se algo estiver impedindo, fale agora com a equipe.';
     db.avisos.push({ id: id, token: e.token, texto: texto, criado: new Date().toISOString(), lido: false });
@@ -138,7 +148,7 @@ const fns = {
     const eu = equipe(db, s);
     garantirMes(db, mes);
     const ativas = db.infs.map(f => f.token);
-    return { eu: eu, equipe: db.equipe.map(l => ({ login: l, nome: (db.usuarios['equipe|' + l] || {}).nome || '' })), briefings: db.briefings.filter(b => b.mes === mes),
+    return { eu: eu, equipe: db.equipe.map(l => ({ login: l, nome: (db.usuarios['equipe|' + l] || {}).nome || '', master: MASTERS.includes(l) })), briefings: db.briefings.filter(b => b.mes === mes),
       infs: db.infs.map(f => Object.assign({ conta: !!db.usuarios['menina|' + f.email] }, f)),
       ent: atrasos(db, db.ent.filter(e => e.mes === mes && ativas.includes(e.token)), mes) };
   },
@@ -149,12 +159,12 @@ const fns = {
     const b = db.briefings.find(x => x.mes === mes && x.grupo === f.grupo) || {};
     const e1 = ent[0] || {};
     return { nome: f.nome, grupo: f.grupo, email: f.email, foto: f.foto || '', provisoria: !!db.usuarios['menina|' + f.email].provisoria, ent: ent,
-      briefing: { link: e1.briefing || b.link || '', texto: b.texto || '', drive: b.drive || '', publicar: b.publicar || '', prazo1: b.envio ? somar(b.envio, 5) : '', prazo2: b.envio ? somar(b.envio, 7) : '' },
+      briefing: { pdf: b.pdfnome || '', texto: b.texto || '', drive: b.drive || '', publicar: b.publicar || '', prazo: e1.prazo || b.prazo || '' },
       notaFiscal: ['financeiro@example.com'],
       avisos: db.avisos.filter(a => a.token === f.token).slice().reverse() };
   },
   adicionarInfluenciadoras(db, s, texto, grupo) {
-    equipe(db, s);
+    master(db, s);
     const linhas = String(texto || '').split(/\n+/).map(n => n.trim()).filter(Boolean);
     if (!linhas.length) throw new Error('Digite pelo menos um nome.');
     const novas = linhas.map(l => {
@@ -164,13 +174,13 @@ const fns = {
     db.infs.push(...novas);
   },
   editarInfluenciadora(db, s, token, nome, grupo, email) {
-    equipe(db, s);
+    master(db, s);
     if (!String(nome).trim()) throw new Error('O nome não pode ficar vazio.');
     email = String(email || '').trim() ? limparLogin(email) : '';
     if (email && db.infs.some(f => f.email === email && f.token !== token)) throw new Error('Este e-mail já está em outra ficha.');
     Object.assign(db.infs.find(f => f.token === token), { nome: nome.trim(), grupo: grupo, email: email });
   },
-  removerInfluenciadora(db, s, token) { equipe(db, s); db.infs = db.infs.filter(f => f.token !== token); },
+  removerInfluenciadora(db, s, token) { master(db, s); db.infs = db.infs.filter(f => f.token !== token); },
   definirStatus(db, s, id, status, ajustes) {
     const eu = equipe(db, s), e = entrega(db, id);
     if (status === 'Ajustes') {
@@ -192,7 +202,7 @@ const fns = {
     db.ent.filter(e => e.token === token && e.mes === mes).forEach(e => { e.briefing = briefing; e.prazo = prazo; });
   },
   liberarEquipe(db, s, email) {
-    equipe(db, s);
+    master(db, s);
     email = limparLogin(email);
     if (db.equipe.includes(email)) throw new Error('Este e-mail já está liberado.');
     db.equipe.push(email);
@@ -201,11 +211,12 @@ const fns = {
     return { email: email, senha: senha };
   },
   removerEquipe(db, s, email) {
-    if (equipe(db, s).email === email) throw new Error('Você não pode remover o seu próprio acesso.');
+    if (master(db, s).email === email) throw new Error('Você não pode remover o seu próprio acesso.');
+    if (MASTERS.includes(email)) throw new Error('Um administrador master não pode ser removido.');
     db.equipe = db.equipe.filter(e => e !== email);
   },
   importarMeninas(db, s, lista) {
-    equipe(db, s);
+    master(db, s);
     if (!lista.length) throw new Error('A lista está vazia.');
     lista.forEach(x => { if (!String(x.nome).trim()) throw new Error('Há uma linha sem nome.'); if (x.email) limparLogin(x.email); });
     return lista.map(x => {
@@ -219,7 +230,7 @@ const fns = {
     });
   },
   novaSenha(db, s, token) {
-    equipe(db, s);
+    master(db, s);
     const f = db.infs.find(i => i.token === token);
     if (!f.email) throw new Error('Salve o login dela antes de gerar a senha.');
     return criarConta(db, f);
@@ -237,27 +248,36 @@ const fns = {
     db.usuarios['equipe|' + eu.email].nome = nome.trim();
   },
   novaSenhaEquipe(db, s, login) {
-    equipe(db, s);
+    master(db, s);
     const senha = senhaNova();
     db.usuarios['equipe|' + login] = { nome: (db.usuarios['equipe|' + login] || {}).nome || '', senha: senha };
     return { email: login, senha: senha };
   },
   salvarFoto(db, s, foto) { menina(db, s).foto = foto; },
   lerAvisos(db, s) { const f = menina(db, s); db.avisos.forEach(a => { if (a.token === f.token) a.lido = true; }); },
-  publicarBriefing(db, s, grupo, mes, link, envio, texto, publicar, drive) {
+  publicarBriefing(db, s, grupo, mes, pdf, prazo, texto, publicar, drive) {
     equipe(db, s);
-    if (link && !linkOk(link)) throw new Error('O briefing precisa ser um link (https://...).');
     if (drive && !linkOk(drive)) throw new Error('A pasta do Drive precisa ser um link (https://...).');
-    if (!envio) throw new Error('Informe o dia em que o briefing foi enviado.');
-    if (!link && !String(texto).trim()) throw new Error('Coloque o link ou escreva as orientações.');
+    if (!prazo) throw new Error('Escolha o prazo de entrega.');
     const grupos = grupo === 'Todos' ? ['SuperEDS Reality Maxton', 'SuperEDS'] : [grupo];
+    const antigo = g => db.briefings.find(b => b.grupo === g && b.mes === mes) || {};
+    if (!pdf && !String(texto).trim() && !grupos.every(g => antigo(g).pdf)) throw new Error('Anexe o PDF do briefing ou escreva as orientações.');
     grupos.forEach(g => {
+      const r = antigo(g);
       db.briefings = db.briefings.filter(b => !(b.grupo === g && b.mes === mes));
-      db.briefings.push({ grupo: g, mes: mes, link: link, texto: texto, envio: envio, publicar: publicar, drive: drive });
+      db.briefings.push({ grupo: g, mes: mes, prazo: prazo, texto: texto, publicar: publicar, drive: drive,
+        pdf: pdf ? pdf.dados : r.pdf || '', pdfnome: pdf ? pdf.nome : r.pdfnome || '' });
     });
     const dm = v => v.slice(8) + '/' + v.slice(5, 7);
-    db.infs.filter(f => grupos.includes(f.grupo)).forEach(f => avisar(db, f.token, 'Novo briefing disponível. Envie os 2 primeiros vídeos até ' + dm(somar(envio, 5)) + ' e os outros 2 até ' + dm(somar(envio, 7)) + '.'));
-  },  enviarConteudo(db, s, id, link) {
+    db.infs.filter(f => grupos.includes(f.grupo)).forEach(f => avisar(db, f.token, 'Novo briefing disponível. Entregue os vídeos até ' + dm(prazo) + '.'));
+  },
+  baixarPdf(db, s, mes, grupo) {
+    if ((db.sessoes[s] || {}).papel === 'menina') grupo = menina(db, s).grupo; else equipe(db, s);
+    const b = db.briefings.find(x => x.mes === mes && x.grupo === grupo);
+    if (!b || !b.pdf) throw new Error('Este briefing não tem PDF.');
+    return { nome: b.pdfnome, dados: b.pdf };
+  },
+  enviarConteudo(db, s, id, link) {
     const f = menina(db, s), e = entrega(db, id, f.token);
     if (!linkOk(link)) throw new Error('Cole um link válido (começando com https://).');
     if (['Aguardando envio', 'Ajustes', 'Em análise'].indexOf(e.status) < 0) throw new Error('Este conteúdo já foi aprovado.');

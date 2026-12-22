@@ -8,7 +8,7 @@ const ROTEIROS = {
       [['we.maria.silva', 'digita'], ['••••••••', 'digita'], ['Entrar', 'botao toque']]],
     ['Deixe com a sua cara', 'Toque na foto para trocar e crie uma senha só sua.',
       [['Sua foto', 'toque'], ['Trocar minha senha'], ['Salvar senha', 'botao toque']]],    ['Veja o briefing', 'No painel aparecem o briefing do mês, o prazo e o seu próximo passo.',
-      [['Briefing do mês', 'toque'], ['Prazo: dia 20'], ['Próximo passo: Reels 1']]],
+      [['Briefing do mês', 'toque'], ['Entregar até a data'], ['Próximo passo: Reels 1']]],
     ['Envie o vídeo', 'Suba no Google Drive com acesso "Qualquer pessoa com o link", cole o link e envie.',
       [['Reels 1'], ['drive.google.com/meu-video', 'digita'], ['Enviar para aprovação', 'botao toque']]],
     ['Acompanhe a resposta', 'A resposta chega em Avisos, só para você. Se pedirem ajuste, mande um novo link.',
@@ -22,12 +22,12 @@ const ROTEIROS = {
       [['Publicados: 13%'], ['Para revisar: 3', 'toque'], ['Aprovados: 2']]],
     ['Aprove ou peça ajuste', 'Em "Para revisar", assista ao conteúdo e responda com um toque.',
       [['Ana · Reels 2', 'troca', ['Em análise', 'amarelo', 'Aprovado', 'verde']], ['Aprovar', 'botao toque'], ['Pedir ajuste']]],
-    ['Edite nomes e materiais', 'Toque no nome para mudar nome, grupo, login, briefing e os links de cada entrega.',
+    ['Edite nomes e materiais', 'Toque no nome para mudar nome, grupo, login, prazo e os links de cada entrega.',
       [['Nome'], ['Ana Souza', 'digita'], ['Salvar dados dela', 'botao toque']]],
     ['Importe a planilha', 'Envie o CSV ou cole as linhas. O sistema cria login e senha de cada pessoa.',
       [['Maria Silva', 'digita'], ['Importar', 'botao toque'], ['Baixar acessos']]],
-    ['Publique o briefing', 'Em "Briefings", escolha o grupo, cole o link e publique. Elas recebem o aviso.',
-      [['Link do briefing', 'digita'], ['Publicar briefing', 'botao toque']]],    ['Controle quem entra', 'Em "Acessos da equipe" você cria ou remove os logins do time interno.',
+    ['Publique o briefing', 'Em "Briefings", escolha o grupo, anexe o PDF, defina o prazo e publique. Elas recebem o aviso.',
+      [['PDF e prazo', 'toque'], ['Publicar briefing', 'botao toque']]],    ['Controle quem entra', 'Em "Acessos da equipe" você cria ou remove os logins do time interno.',
       [['we.nome.sobrenome', 'digita'], ['Criar acesso', 'botao toque']]]
   ]
 };

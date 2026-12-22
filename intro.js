@@ -17,9 +17,9 @@ const linha = (i, nomeIcone, titulo, detalhe, classe) => na(i, el('div', 'il-lin
 const DESENHOS = {
   raio: () => el('div', 'intro-raio', icone('raio')),
   briefing: () => el('div', 'il-cartao',
-    linha(0, 'documento', 'Briefing do mês', 'O que gravar, falas e cuidados'),
+    linha(0, 'documento', 'Briefing em PDF', 'O que gravar, falas e cuidados'),
     linha(1, 'importar', 'Pasta do Drive', 'Onde o vídeo é guardado'),
-    linha(2, 'calendario', 'Seus prazos', 'Calculados a partir do envio do briefing')),
+    linha(2, 'calendario', 'Seu prazo', 'A data definida pela equipe')),
   enviar: () => el('div', 'il-cartao',
     na(0, el('div', 'il-rotulo', 'Reels 1')),
     na(1, el('div', 'il-campo', el('span', 'il-digita', 'drive.google.com/meu-video'))),
@@ -30,11 +30,11 @@ const DESENHOS = {
     linha(3, 'lapis', 'Pediram um ajuste', '"O áudio está baixo". Só você vê.', 'alerta'),
     linha(6, 'check', 'Aprovado!', 'Agora é postar e mandar o link', 'ok')),
   prazos: () => el('div', 'il-tempo',
-    [['Dia 0', 'Briefing chega'], ['5 dias', 'Reels 1 e 2'], ['7 dias', 'TikTok 1 e 2'], ['Dia 30', 'Tudo publicado']]
+    [['Início', 'Briefing chega'], ['Véspera', 'Lembrete'], ['Prazo', 'Enviar vídeos'], ['Publicar', 'Até a data']]
       .map(([q, o], i) => na(i * 2, el('div', 'il-marco', el('b', '', q), el('small', '', o))))),
   avisos: () => el('div', 'il-cartao',
-    linha(0, 'sino', '3 dias de atraso', 'Um lembrete gentil'),
-    linha(2, 'sino', '5 dias de atraso', 'Hora de priorizar'),
+    linha(0, 'sino', 'Prazo vencendo', 'Na véspera e no dia'),
+    linha(2, 'sino', '1, 3 e 5 dias de atraso', 'Hora de priorizar'),
     linha(4, 'alerta', '7 dias de atraso', 'Mensagem urgente: a campanha espera você', 'alerta')),
   nota: () => {
     const dias = el('div', 'il-calendario');
@@ -59,8 +59,8 @@ const CENAS = [
   ['briefing', 'Comece pelo briefing', 'Ele fica no seu perfil, com a pasta do Drive e as datas. Leia antes de gravar.', [], 7500],
   ['enviar', 'Envie o seu vídeo', 'Suba no Drive, nomeie o arquivo conforme o canal, cole o link e envie.', [], 9000],
   ['resposta', 'Acompanhe a resposta', 'Aprovação ou ajuste chegam em Avisos, só para você.', [], 9000],
-  ['prazos', 'Os seus prazos', 'Os 2 primeiros vídeos em até 5 dias, os outros 2 em até 7. Os de dezembro publicados até 30 de janeiro.', [], 9500],
-  ['avisos', 'A gente te lembra', 'Se uma data passar, o aviso aparece no seu perfil.', [], 8000],
+  ['prazos', 'Os seus prazos', 'A equipe define a data de entrega e a de publicação. Elas aparecem no seu perfil.', [], 9500],
+  ['avisos', 'A gente te lembra', 'Quando o prazo estiver vencendo, o aviso aparece no seu perfil.', [], 8000],
   ['nota', 'Não esqueça a nota', 'Envie a Nota Fiscal ou RPA entre os dias 20 e 25 do mês.', [], 8000],
   ['iphone', 'No iPhone, vira app', 'Não precisa baixar nada em loja.', ['1. Abra o link no Safari', '2. Toque em Compartilhar', '3. Adicionar à Tela de Início', '4. Toque em Adicionar'], 10000],
   ['android', 'No Android também', 'Em menos de um minuto o raio fica do lado dos seus outros apps.', ['1. Abra o link no Chrome', '2. Toque nos três pontinhos', '3. Adicionar à tela inicial', '4. Confirme'], 10000]
