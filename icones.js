@@ -1,6 +1,7 @@
 /* Ícones de linha, no estilo do iOS. Uso: ICONE('sino') devolve um <svg>. */
 {
 const DESENHOS = {
+  raio: '<path d="M13.8 3 6 13.4h5L9.7 21 18 10.1h-5.2z"/>',
   perfil: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
   pessoas: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 5.2a3.5 3.5 0 0 1 0 6.6"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
   olho: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',

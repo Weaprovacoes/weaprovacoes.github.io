@@ -102,6 +102,7 @@ function entrega(db, id, token) {
   return e;
 }
 
+const somar = (data, dias) => new Date(Date.parse(data) + dias * 86400000).toISOString().slice(0, 10);
 // mesmos marcos do servidor: 3, 5 e 7 dias de atraso
 function atrasos(db, ents, mes) {
   const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -109,7 +110,7 @@ function atrasos(db, ents, mes) {
     const f = db.infs.find(i => i.token === e.token);
     if (!f) return;
     const b = db.briefings.find(x => x.mes === mes && x.grupo === f.grupo) || {};
-    e.limite = e.prazo || b.prazo || '';
+    e.limite = e.status === 'Aprovado' ? (b.publicar || '') : (e.prazo || (b.envio ? somar(b.envio, /^Reels/.test(e.entrega) ? 5 : 7) : ''));
     e.atraso = 0;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.limite) || !['Aguardando envio', 'Ajustes', 'Aprovado'].includes(e.status)) return;
     e.atraso = Math.max(0, Math.round((Date.parse(hoje) - Date.parse(e.limite)) / 86400000));
@@ -148,7 +149,8 @@ const fns = {
     const b = db.briefings.find(x => x.mes === mes && x.grupo === f.grupo) || {};
     const e1 = ent[0] || {};
     return { nome: f.nome, grupo: f.grupo, email: f.email, foto: f.foto || '', provisoria: !!db.usuarios['menina|' + f.email].provisoria, ent: ent,
-      briefing: { link: e1.briefing || b.link || '', prazo: e1.prazo || b.prazo || '', texto: b.texto || '' },
+      briefing: { link: e1.briefing || b.link || '', texto: b.texto || '', drive: b.drive || '', publicar: b.publicar || '', prazo1: b.envio ? somar(b.envio, 5) : '', prazo2: b.envio ? somar(b.envio, 7) : '' },
+      notaFiscal: ['financeiro@example.com'],
       avisos: db.avisos.filter(a => a.token === f.token).slice().reverse() };
   },
   adicionarInfluenciadoras(db, s, texto, grupo) {
@@ -242,18 +244,20 @@ const fns = {
   },
   salvarFoto(db, s, foto) { menina(db, s).foto = foto; },
   lerAvisos(db, s) { const f = menina(db, s); db.avisos.forEach(a => { if (a.token === f.token) a.lido = true; }); },
-  publicarBriefing(db, s, grupo, mes, link, prazo, texto) {
+  publicarBriefing(db, s, grupo, mes, link, envio, texto, publicar, drive) {
     equipe(db, s);
     if (link && !linkOk(link)) throw new Error('O briefing precisa ser um link (https://...).');
+    if (drive && !linkOk(drive)) throw new Error('A pasta do Drive precisa ser um link (https://...).');
+    if (!envio) throw new Error('Informe o dia em que o briefing foi enviado.');
     if (!link && !String(texto).trim()) throw new Error('Coloque o link ou escreva as orientações.');
     const grupos = grupo === 'Todos' ? ['SuperEDS Reality Maxton', 'SuperEDS'] : [grupo];
     grupos.forEach(g => {
       db.briefings = db.briefings.filter(b => !(b.grupo === g && b.mes === mes));
-      db.briefings.push({ grupo: g, mes: mes, link: link, prazo: prazo, texto: texto });
+      db.briefings.push({ grupo: g, mes: mes, link: link, texto: texto, envio: envio, publicar: publicar, drive: drive });
     });
-    db.infs.filter(f => grupos.includes(f.grupo)).forEach(f => avisar(db, f.token, 'Novo briefing disponível' + (prazo ? ' · entregar até ' + prazo.split('-').reverse().join('/') : '') + '.'));
-  },
-  enviarConteudo(db, s, id, link) {
+    const dm = v => v.slice(8) + '/' + v.slice(5, 7);
+    db.infs.filter(f => grupos.includes(f.grupo)).forEach(f => avisar(db, f.token, 'Novo briefing disponível. Envie os 2 primeiros vídeos até ' + dm(somar(envio, 5)) + ' e os outros 2 até ' + dm(somar(envio, 7)) + '.'));
+  },  enviarConteudo(db, s, id, link) {
     const f = menina(db, s), e = entrega(db, id, f.token);
     if (!linkOk(link)) throw new Error('Cole um link válido (começando com https://).');
     if (['Aguardando envio', 'Ajustes', 'Em análise'].indexOf(e.status) < 0) throw new Error('Este conteúdo já foi aprovado.');

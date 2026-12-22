@@ -37,8 +37,8 @@ const STATUS = ['Aguardando envio', 'Em análise', 'Ajustes', 'Aprovado', 'Publi
 const CLS = {'Aguardando envio':'cinza','Em análise':'amarelo','Ajustes':'laranja','Aprovado':'verde','Publicado':'azul'};
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const TXT_INFLU = {
-  'Aguardando envio': 'Suba o vídeo no Google Drive (compartilhado como "Qualquer pessoa com o link") e cole o link abaixo.',
-  'Em análise': 'A equipe está analisando seu conteúdo. Você recebe a resposta aqui.',
+  'Aguardando envio': 'Suba o vídeo na pasta do Drive, com o arquivo nomeado conforme o canal, e cole o link abaixo.',
+  'Em análise': 'A equipe está analisando. O retorno chega aqui em até 5 dias úteis. Avise no grupo oficial do time que você enviou.',
   'Ajustes': 'A equipe pediu ajustes. Faça as alterações e envie o novo link.',
   'Aprovado': 'Aprovado! Pode postar. Depois, cole aqui o link da postagem.',
   'Publicado': 'Publicado. Obrigada!'
@@ -236,7 +236,7 @@ function montar(p) {
 
   const itens = [].concat.apply([], (p.secoes || []).map(s => s[1]));
   const lateral = APP || !p.secoes ? null : h('aside', {class: 'lateral'},
-    h('div', {class: 'marca'}, h('span', {class: 'selo'}, 'S'), h('div', null, h('strong', null, 'SuperEDS'), h('small', null, 'Embelleze · WeMKT360'))),
+    h('div', {class: 'marca'}, h('span', {class: 'selo'}, I('raio')), h('div', null, h('strong', null, 'We Aprovações'), h('small', null, 'SuperEDS · Embelleze'))),
     p.secoes.map(s => h('nav', null, h('div', {class: 'rotulo'}, s[0]), s[1].map(itemNav))),
     p.rodape ? h('div', {class: 'lateral-rodape'}, p.rodape) : null);
   const barra = APP && itens.length ? h('nav', {class: 'barra'}, itens.map(itemNav)) : null;
@@ -282,11 +282,12 @@ function telaLogin() {
     catch (e) { toast(msgErro(e), true); }
     if (b.isConnected) b.disabled = false;
   };
-  cartaoEntrada(equipe ? 'Equipe WeMKT360' : 'SuperEDS', equipe ? 'Painel interno para acompanhar e aprovar.' : 'Entre com o login e a senha que você recebeu.', [
+  cartaoEntrada(equipe ? 'We Aprovações · Equipe' : 'We Aprovações', equipe ? 'Painel interno para acompanhar e aprovar.' : 'Entre com o login e a senha que você recebeu.', [
     h('form', {onsubmit: enviar}, usuario, senha, h('button', {class: 'primario largo', type: 'submit'}, 'Entrar')),
     h('p', {class: 'fraco'}, 'Esqueceu a senha? Peça uma nova para a equipe.'),
     DEMO && !window.DEMO.semeada() ? h('button', {class: 'secundario largo', onclick: async () => logar(await window.DEMO.contaExemplo(PAINEL))}, 'Entrar com a conta de exemplo') : null,
-    h('button', {class: 'fantasma', onclick: () => window.TUTORIAL.abrir(PAINEL)}, I('play'), ' Como funciona')
+    h('button', {class: 'fantasma', onclick: () => window.TUTORIAL.abrir(PAINEL)}, I('play'), ' Como funciona'),
+    h('button', {class: 'fantasma', onclick: () => window.INTRO.abrir()}, I('raio'), ' O que é o We Aprovações')
   ]);
 }
 // primeiro acesso da equipe: cada pessoa diz quem é
@@ -578,14 +579,22 @@ function resultadoAcessos() {
 function telaBriefings() {
   const grupo = h('select', {'aria-label': 'Para quem', onchange: marcarSujo}, ['Todos'].concat(GRUPOS).map(g => h('option', {value: g}, g === 'Todos' ? 'Os dois grupos' : g)));
   const link = h('input', {type: 'url', placeholder: 'Link do briefing (Drive, Docs…)', 'aria-label': 'Link', oninput: marcarSujo});
-  const prazo = h('input', {type: 'date', 'aria-label': 'Data de entrega', oninput: marcarSujo});
+  const hoje = new Date().toLocaleDateString('en-CA');
+  const [ano, m] = mes.split('-').map(Number);
+  const envio = h('input', {type: 'date', value: hoje, 'aria-label': 'Briefing enviado em', oninput: marcarSujo});
+  // padrão: dia 30 do mês seguinte (ou o último dia, se o mês for menor)
+  const fim = new Date(ano, m, Math.min(30, new Date(ano, m + 1, 0).getDate()));
+  const publicar = h('input', {type: 'date', value: fim.toLocaleDateString('en-CA'), 'aria-label': 'Publicar até', oninput: marcarSujo});
+  const drive = h('input', {type: 'url', placeholder: 'Link da pasta do Drive onde elas sobem os vídeos', 'aria-label': 'Pasta do Drive', oninput: marcarSujo});
   const texto = h('textarea', {rows: '5', placeholder: 'Orientações: o que enviar, falas, cuidados…', 'aria-label': 'Orientações', oninput: marcarSujo});
   return [
-    h('div', {class: 'linha-form coluna cheia'}, grupo, link, h('label', {class: 'fraco'}, 'Data de entrega dos vídeos'), prazo, texto,
-      h('button', {class: 'primario', onclick: ev => acao(ev.currentTarget, 'publicarBriefing', [CHAVE, grupo.value, mes, link.value, prazo.value, texto.value], 'Briefing publicado')}, I('documento'), ' Publicar briefing')),
+    h('div', {class: 'linha-form coluna cheia'}, grupo, link, drive,
+      h('label', {class: 'fraco'}, 'Briefing enviado em (2 vídeos vencem em 5 dias, os outros 2 em 7)'), envio,
+      h('label', {class: 'fraco'}, 'Publicar todos até'), publicar, texto,
+      h('button', {class: 'primario', onclick: ev => acao(ev.currentTarget, 'publicarBriefing', [CHAVE, grupo.value, mes, link.value, envio.value, texto.value, publicar.value, drive.value], 'Briefing publicado')}, I('documento'), ' Publicar briefing')),
     h('h3', null, 'Publicados neste mês'),
     dados.briefings.length ? dados.briefings.map(b => h('article', {class: 'bloco'},
-      h('div', {class: 'bloco-topo'}, h('strong', null, b.grupo), b.prazo ? h('span', {class: 'tag amarelo'}, 'Até ' + dataBR(b.prazo)) : null),
+      h('div', {class: 'bloco-topo'}, h('strong', null, b.grupo), b.envio ? h('span', {class: 'tag amarelo'}, 'Enviado ' + dataBR(b.envio)) : null),
       b.texto ? h('p', {class: 'pre'}, b.texto) : null, lnk(b.link, 'Abrir briefing')))
       : h('p', {class: 'fraco'}, 'Nenhum briefing publicado ainda.')
   ];
@@ -664,6 +673,12 @@ function formSenha() {
     h('div', {class: 'bloco-corpo'}, h('div', {class: 'linha-form coluna cheia'}, atual, nova,
       h('button', {class: 'primario', onclick: ev => acao(ev.currentTarget, 'trocarSenha', [CHAVE, atual.value, nova.value], 'Senha trocada')}, 'Salvar senha'))));
 }
+function cartaoNota() {
+  return h('section', {class: 'bloco'},
+    h('div', {class: 'bloco-topo'}, h('strong', null, 'Nota Fiscal ou RPA'), h('span', {class: 'tag amarelo'}, 'Dias 20 a 25')),
+    h('p', null, 'Envie para o time da Embelleze no mês vigente:'),
+    (dados.notaFiscal || []).map(m => h('p', null, h('a', {class: 'link', href: 'mailto:' + m}, I('email'), m))));
+}
 function renderInflu() {
   const es = ordenar(dados.ent);
   const br = dados.briefing || {};
@@ -692,7 +707,11 @@ function renderInflu() {
     montar({trilha: 'Briefing', icone: 'documento', titulo: 'Briefing de ' + nomeMes(mes), secoes: secoes,
       conteudo: [
         prop('documento', 'Arquivo', ehLink(br.link) ? lnk(br.link, 'Abrir briefing') : h('span', {class: 'fraco'}, 'Ainda não liberado')),
-        prop('calendario', 'Entrega até', dataBR(br.prazo) || h('span', {class: 'fraco'}, 'A definir')),
+        prop('calendario', '2 primeiros', br.prazo1 ? 'até ' + dataBR(br.prazo1) : '5 dias após o briefing'),
+        prop('calendario', '2 restantes', br.prazo2 ? 'até ' + dataBR(br.prazo2) : '7 dias após o briefing'),
+        prop('check', 'Publicar até', br.publicar ? dataBR(br.publicar) : h('span', {class: 'fraco'}, 'A definir')),
+        prop('importar', 'Drive', ehLink(br.drive) ? lnk(br.drive, 'Abrir a pasta para subir os vídeos') : h('span', {class: 'fraco'}, 'Ainda não liberado')),
+        h('p', null, 'Nomeie cada arquivo conforme o canal e avise no grupo oficial do time depois de enviar. O retorno sai em até 5 dias úteis.'),
         br.texto ? [h('h3', null, 'Orientações'), h('p', {class: 'pre'}, br.texto)] : null,
         h('h3', null, 'O que entregar'),
         h('ul', null, h('li', null, '2 Reels no Instagram, com repost no TikTok'), h('li', null, '2 vídeos no TikTok'))
@@ -718,9 +737,11 @@ function renderInflu() {
           h('div', null, h('span', {class: 'widget-rotulo'}, 'Publicados'), h('span', {class: 'widget-detalhe'}, pub + ' de 4 entregas'))),
         widget('w-passo', 'Próximo passo', passo, proxima ? 'toque para abrir' : '',
           proxima ? () => { toggles[proxima.id] = true; render(); const el = root.querySelector('details[data-id="' + CSS.escape(proxima.id) + '"]'); if (el) el.scrollIntoView({behavior: 'smooth', block: 'center'}); } : null),
-        widget('w-briefing', 'Briefing', ehLink(br.link) || br.texto ? 'Ver' : 'Em breve', br.prazo ? 'Entrega até ' + dataBR(br.prazo) : '', () => irPara('briefing'))),
+        widget('w-briefing', 'Briefing', ehLink(br.link) || br.texto ? 'Ver' : 'Em breve', br.publicar ? 'Publicar até ' + dataBR(br.publicar) : '', () => irPara('briefing'))),
       h('h3', null, 'Entregas'),
+      ehLink(br.drive) ? h('p', null, lnk(br.drive, 'Abrir a pasta do Drive')) : null,
       es.map(e => itemInflu(e, proxima && proxima.id === e.id)),
+      cartaoNota(),
       h('h3', null, 'Minha conta'),
       formSenha()
     ]});

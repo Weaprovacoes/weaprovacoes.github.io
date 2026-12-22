@@ -324,3 +324,67 @@ body.app .topo-acoes select{max-width:150px}
 .enviado{display:flex;gap:12px;align-items:flex-start;background:#ffffff99;border-radius:18px;padding:12px 14px;margin-top:8px}
 .enviado .links{margin-top:2px}
 .atraso{display:inline-flex;align-items:center;gap:6px;background:#ff5a36;color:#45000f;border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px;margin:6px 0}
+
+/* ---------- Logo de raio e abertura em tela cheia ---------- */
+.selo .ic{width:26px;height:26px;fill:currentColor;stroke:none}
+.intro{position:fixed;inset:0;z-index:200;background:#45000f;color:#fff4bf;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 22px max(20px,env(safe-area-inset-bottom));overflow-x:hidden;overflow-y:auto}
+.intro-barras{display:flex;gap:5px}
+.intro-barras i{flex:1;height:2px;border-radius:9px;background:#fff4bf26;overflow:hidden}
+.intro-barras i.visto{background:#fff4bf}
+.intro-barras i.agora::after{content:"";display:block;height:100%;background:#fff4bf;animation:encher var(--tempo,8s) linear forwards}
+.intro-topo{display:flex;align-items:center;gap:18px;padding-top:12px;font-size:13px;color:#fff4bf99}
+.intro-topo span{margin-right:auto}
+.intro-cena{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:18px;padding:14px 0}
+.intro h2{font-size:clamp(26px,5vw,48px);font-weight:600;line-height:1.1;margin:0;letter-spacing:-.02em}
+.intro h2 span{display:inline-block;animation:surge 1s ease both;animation-delay:calc(var(--i)*.08s + .2s)}
+.intro p{font-size:clamp(15px,2vw,19px);line-height:1.55;max-width:40ch;margin:0;color:#fff4bfb3;animation:surge 1s .5s ease both}
+.intro-passos{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:center}
+.intro-passos b{border-top:1px solid #fff4bf33;padding:9px 2px 0;font-weight:500;font-size:14px;animation:surge .8s ease both;animation-delay:calc(var(--i)*.4s + 1s)}
+.intro-passos.coluna{flex-direction:column;gap:0;width:min(300px,100%)}
+.intro-passos.coluna b{padding:9px 0;text-align:left;animation-delay:calc(var(--i)*1.4s + 1s)}
+.intro .na{animation:surge .7s ease both;animation-delay:calc(var(--i,0)*.45s + .5s)}
+.intro-raio .ic{width:104px;height:104px;fill:none;stroke:#ffb9e0;stroke-width:.7}
+.intro-raio .ic path{stroke-dasharray:60;animation:traco 2.2s .2s ease both}
+.il-cartao{width:min(340px,100%);border:1px solid #fff4bf2e;border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:9px;text-align:left}
+.il-linha{display:flex;gap:12px;align-items:center;border-radius:14px;padding:9px 10px;background:#fff4bf0f}
+.il-linha strong{display:block;font-size:14px}
+.il-linha small{display:block;font-size:12px;color:#fff4bf99}
+.il-linha.alerta{background:#ff5a3633}
+.il-linha.ok{background:#ffb9e02e}
+.il-icone{width:34px;height:34px;flex:none;border-radius:11px;border:1px solid #ffb9e066;display:grid;place-items:center;color:#ffb9e0}
+.il-rotulo{font-weight:600;font-size:14px}
+.il-campo{border:1px solid #fff4bf40;border-radius:12px;padding:11px 12px;font-size:13px;overflow:hidden}
+.il-digita{display:inline-block;white-space:nowrap;overflow:hidden;border-right:1px solid #fff4bf;vertical-align:bottom;animation:escrever 1.8s 1.3s steps(26) both}
+.il-botao{background:#fff4bf;color:#45000f;border-radius:999px;padding:11px;text-align:center;font-weight:600;font-size:14px}
+.intro .il-botao.na{animation:surge .6s ease both 1.9s,apertar .5s 3.4s ease}
+.il-selo{display:flex;gap:8px;align-items:center;justify-content:center;color:#ffb9e0;font-size:13px}
+.il-tempo{display:flex;width:min(440px,100%);border-top:1px solid #fff4bf40}
+.il-marco{flex:1;position:relative;padding-top:18px}
+.il-marco::before{content:"";position:absolute;top:-6px;left:50%;margin-left:-6px;width:11px;height:11px;border-radius:50%;background:#ffb9e0}
+.il-marco b{display:block;font-size:17px;font-weight:600}
+.il-marco small{display:block;font-size:12px;color:#fff4bf99}
+.il-calendario{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-size:12px}
+.il-calendario span{border-radius:9px;padding:7px 0;color:#fff4bf80}
+.il-calendario span.marcado{background:#ffb9e0;color:#45000f;font-weight:700}
+.intro-fone{position:relative;width:150px;border:1px solid #fff4bf;border-radius:28px;padding:22px 12px 12px;flex:none;animation:surge .9s ease both}
+.intro-fone.android{border-radius:18px}
+.il-apps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.il-apps i{aspect-ratio:1;border-radius:7px;background:#fff4bf1f;display:grid;place-items:center}
+.android .il-apps i{border-radius:50%}
+.il-apps i.novo{background:#45000f;border:1px solid #ffb9e0;animation:chegar .9s 5.2s cubic-bezier(.2,1.5,.4,1) both}
+.il-apps i.novo .ic{width:70%;height:70%;fill:#ff5a36;stroke:none}
+.il-menu{margin-top:34px;background:#fff4bf;color:#45000f;border-radius:11px;padding:9px 6px;font-size:10px;font-weight:700;animation:surge .7s 2.4s ease both,apertar .5s 4.4s ease}
+.il-dedo{position:absolute;left:60%;bottom:4px;width:24px;height:24px;border-radius:50%;background:#ff5a36cc;border:2px solid #fff4bf;animation:dedo 2s 2.8s ease both}
+.intro-botoes{display:flex;gap:12px;justify-content:center}
+.intro button{font:inherit;font-weight:500;border-radius:999px;border:1px solid #fff4bf33;background:transparent;color:#fff4bf;padding:12px 28px;cursor:pointer}
+.intro button.forte{background:#fff4bf;border-color:#fff4bf;color:#45000f}
+.intro button.limpo{border:0;padding:4px 0;color:#fff4bf99;font-size:13px}
+.intro.pausado *{animation-play-state:paused!important}
+@keyframes surge{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes traco{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
+@keyframes encher{from{width:0}to{width:100%}}
+@keyframes escrever{from{width:0}to{width:26ch}}
+@keyframes apertar{50%{transform:scale(.93)}}
+@keyframes chegar{from{transform:scale(0);opacity:0}to{transform:none;opacity:1}}
+@keyframes dedo{0%{opacity:0;transform:translate(20px,24px)}35%,85%{opacity:1;transform:none}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.intro *{animation:none!important}}
