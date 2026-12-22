@@ -89,7 +89,7 @@ function sessao(db, s, papel) {
 function equipe(db, s) {
   const x = sessao(db, s, 'equipe');
   const nome = db.usuarios['equipe|' + x.email].nome;
-  return { email: x.email, nome: nome || x.email, semNome: !nome, master: MASTERS.includes(x.email) };
+  return { email: x.email, nome: nome || x.email, semNome: !nome, master: MASTERS.includes(x.email) || (db.promovidos || []).includes(x.email) };
 }
 function master(db, s) {
   const eu = equipe(db, s);
@@ -110,12 +110,15 @@ function entrega(db, id, token) {
 
 const somar = (data, dias) => new Date(Date.parse(data) + dias * 86400000).toISOString().slice(0, 10);
 // mesmos marcos do servidor: véspera, dia e 1, 3, 5 e 7 dias de atraso
+const temProprio = (db, mes, f) => db.briefings.some(b => b.mes === mes && b.grupo === f.token);
+const briefingDe = (db, mes, f) => db.briefings.find(b => b.mes === mes && b.grupo === f.token) ||
+  db.briefings.find(b => b.mes === mes && b.grupo === f.grupo) || {};
 function atrasos(db, ents, mes) {
   const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   ents.forEach(e => {
     const f = db.infs.find(i => i.token === e.token);
     if (!f) return;
-    const b = db.briefings.find(x => x.mes === mes && x.grupo === f.grupo) || {};
+    const b = briefingDe(db, mes, f);
     e.limite = e.status === 'Aprovado' ? (b.publicar || '') : (e.prazo || b.prazo || '');
     e.atraso = 0;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.limite) || !['Aguardando envio', 'Ajustes', 'Aprovado'].includes(e.status)) return;
@@ -148,7 +151,7 @@ const fns = {
     const eu = equipe(db, s);
     garantirMes(db, mes);
     const ativas = db.infs.map(f => f.token);
-    return { eu: eu, equipe: db.equipe.map(l => ({ login: l, nome: (db.usuarios['equipe|' + l] || {}).nome || '', master: MASTERS.includes(l) })), briefings: db.briefings.filter(b => b.mes === mes),
+    return { eu: eu, equipe: db.equipe.map(l => ({ login: l, nome: (db.usuarios['equipe|' + l] || {}).nome || '', master: MASTERS.includes(l) || (db.promovidos || []).includes(l), fixo: MASTERS.includes(l) })), briefings: db.briefings.filter(b => b.mes === mes),
       infs: db.infs.map(f => Object.assign({ conta: !!db.usuarios['menina|' + f.email] }, f)),
       ent: atrasos(db, db.ent.filter(e => e.mes === mes && ativas.includes(e.token)), mes) };
   },
@@ -156,7 +159,7 @@ const fns = {
     const f = menina(db, s);
     garantirMes(db, mes);
     const ent = atrasos(db, db.ent.filter(e => e.token === f.token && e.mes === mes), mes);
-    const b = db.briefings.find(x => x.mes === mes && x.grupo === f.grupo) || {};
+    const b = briefingDe(db, mes, f);
     const e1 = ent[0] || {};
     return { nome: f.nome, grupo: f.grupo, email: f.email, foto: f.foto || '', provisoria: !!db.usuarios['menina|' + f.email].provisoria, ent: ent,
       briefing: { pdf: b.pdfnome || '', texto: b.texto || '', drive: b.drive || '', publicar: b.publicar || '', prazo: e1.prazo || b.prazo || '' },
@@ -202,7 +205,7 @@ const fns = {
     master(db, s);
     if (!db.briefings.some(b => b.mes === mes && b.grupo === grupo)) throw new Error('Briefing não encontrado.');
     db.briefings = db.briefings.filter(b => !(b.mes === mes && b.grupo === grupo));
-    const doGrupo = db.infs.filter(f => f.grupo === grupo).map(f => f.token);
+    const doGrupo = db.infs.filter(f => f.token === grupo || (f.grupo === grupo && !temProprio(db, mes, f))).map(f => f.token);
     db.avisos = db.avisos.filter(a => !(doGrupo.includes(a.token) && a.texto.startsWith('Novo briefing disponível')));
   },
   editarMaterial(db, s, id, link, post, repost) {
@@ -224,9 +227,16 @@ const fns = {
     db.usuarios['equipe|' + email] = { nome: '', senha: senha };
     return { email: email, senha: senha };
   },
+  definirMaster(db, s, login, ligar) {
+    const eu = master(db, s);
+    if (!db.equipe.includes(login)) throw new Error('Acesso não encontrado.');
+    if (MASTERS.includes(login)) throw new Error('Este acesso é master fixo.');
+    if (login === eu.email) throw new Error('Peça para outro master mudar o seu acesso.');
+    db.promovidos = (db.promovidos || []).filter(x => x !== login).concat(ligar ? [login] : []);
+  },
   removerEquipe(db, s, email) {
     if (master(db, s).email === email) throw new Error('Você não pode remover o seu próprio acesso.');
-    if (MASTERS.includes(email)) throw new Error('Um administrador master não pode ser removido.');
+    if (MASTERS.includes(email) || (db.promovidos || []).includes(email)) throw new Error('Um administrador master não pode ser removido.');
     db.equipe = db.equipe.filter(e => e !== email);
   },
   importarMeninas(db, s, lista) {
@@ -273,6 +283,8 @@ const fns = {
     equipe(db, s);
     if (drive && !linkOk(drive)) throw new Error('A pasta do Drive precisa ser um link (https://...).');
     if (!prazo) throw new Error('Escolha o prazo de entrega.');
+    const pessoa = db.infs.find(f => f.token === grupo);
+    if (!['Todos', 'SuperEDS Reality Maxton', 'SuperEDS'].includes(grupo) && !pessoa) throw new Error('Escolha quem vai receber o briefing.');
     const grupos = grupo === 'Todos' ? ['SuperEDS Reality Maxton', 'SuperEDS'] : [grupo];
     const antigo = g => db.briefings.find(b => b.grupo === g && b.mes === mes) || {};
     if (!pdf && !String(texto).trim() && !grupos.every(g => antigo(g).pdf)) throw new Error('Anexe o PDF do briefing ou escreva as orientações.');
@@ -283,10 +295,10 @@ const fns = {
         pdf: pdf ? pdf.dados : r.pdf || '', pdfnome: pdf ? pdf.nome : r.pdfnome || '' });
     });
     const dm = v => v.slice(8) + '/' + v.slice(5, 7);
-    db.infs.filter(f => grupos.includes(f.grupo)).forEach(f => avisar(db, f.token, 'Novo briefing disponível. Entregue os vídeos até ' + dm(prazo) + '.'));
+    db.infs.filter(f => pessoa ? f === pessoa : grupos.includes(f.grupo) && !temProprio(db, mes, f)).forEach(f => avisar(db, f.token, 'Novo briefing disponível. Entregue os vídeos até ' + dm(prazo) + '.'));
   },
   baixarPdf(db, s, mes, grupo) {
-    if ((db.sessoes[s] || {}).papel === 'menina') grupo = menina(db, s).grupo; else equipe(db, s);
+    if ((db.sessoes[s] || {}).papel === 'menina') grupo = briefingDe(db, mes, menina(db, s)).grupo; else equipe(db, s);
     const b = db.briefings.find(x => x.mes === mes && x.grupo === grupo);
     if (!b || !b.pdf) throw new Error('Este briefing não tem PDF.');
     return { nome: b.pdfnome, dados: b.pdf };

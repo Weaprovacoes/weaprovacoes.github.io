@@ -26,7 +26,7 @@ const ROTEIROS = {
       [['Nome'], ['Ana Souza', 'digita'], ['Salvar dados dela', 'botao toque']]],
     ['Importe a planilha', 'Envie o CSV ou cole as linhas. O sistema cria login e senha de cada pessoa.',
       [['Maria Silva', 'digita'], ['Importar', 'botao toque'], ['Baixar acessos']]],
-    ['Publique o briefing', 'Em "Briefings", escolha o grupo, anexe o PDF, defina o prazo e publique. Elas recebem o aviso.',
+    ['Publique o briefing', 'Em "Briefings", escolha a influenciadora (ou um grupo), anexe o PDF, defina o prazo e publique. Quem recebe ganha um aviso.',
       [['PDF e prazo', 'toque'], ['Publicar briefing', 'botao toque']]],    ['Controle quem entra', 'Em "Acessos da equipe" você cria ou remove os logins do time interno.',
       [['we.nome.sobrenome', 'digita'], ['Criar acesso', 'botao toque']]]
   ]

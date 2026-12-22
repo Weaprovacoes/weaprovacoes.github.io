@@ -411,7 +411,7 @@ function renderEquipe() {
   } else if (tela === 'adicionar' && dados.eu.master) {
     p = {trilha: 'Importar e adicionar', icone: 'importar', titulo: 'Importar e adicionar', sub: 'Um nome por linha (ou nome, login, grupo). Quem vier sem login ganha we.nome.sobrenome e uma senha.', conteudo: formAdicionar()};
   } else if (tela === 'briefings') {
-    p = {trilha: 'Briefings', icone: 'documento', titulo: 'Briefings', sub: 'Publique o briefing de ' + nomeMes(mes) + '. Cada pessoa do grupo recebe um aviso.', conteudo: telaBriefings()};
+    p = {trilha: 'Briefings', icone: 'documento', titulo: 'Briefings', sub: 'Envie o briefing de ' + nomeMes(mes) + ' para uma pessoa ou para um grupo. Quem recebe ganha um aviso.', conteudo: telaBriefings()};
   } else {
     const g = GRUPOS[aba];
     p = {trilha: g, icone: GRUPO_ICONE[aba], titulo: g, sub: 'Entregas de ' + nomeMes(mes) + '. Toque em um nome para abrir a ficha.',
@@ -519,6 +519,7 @@ function painelFicha(f, es) {
         master && h('button', {class: 'secundario', onclick: e => acao(e.currentTarget, 'editarInfluenciadora', [CHAVE, f.token, inNome.value, inGrupo.value, inEmail.value], 'Dados salvos')}, 'Salvar dados'),
         master && btSenha, caixaSenha,
         prop('grafico', 'Publicados', progresso(es)),
+        h('button', {class: 'primario', onclick: () => { briefingPara = f.token; fecharFicha(); irPara('briefings'); }}, I('documento'), ' Enviar briefing para esta pessoa'),
         prop('calendario', 'Entrega até', inPrazo),
         h('button', {class: 'secundario', onclick: e => acao(e.currentTarget, 'salvarBriefing', [CHAVE, f.token, mes, '', inPrazo.value], 'Prazo salvo')}, 'Salvar prazo desta pessoa'),
         h('h3', null, 'Entregas'),
@@ -649,6 +650,9 @@ function lerPdf(arquivo) {
   });
 }
 const pdfsProntos = {};  // PDFs já baixados, para abrir de novo na hora
+let briefingPara = '';   // destinatário escolhido na tela de briefings (grupo ou token)
+// um briefing é de um grupo ou de uma pessoa; devolve o nome para mostrar
+const nomeAlvo = alvo => GRUPOS.includes(alvo) ? 'Grupo ' + alvo : ((dados.infs.find(f => f.token === alvo) || {}).nome || 'Pessoa removida');
 function botaoPdf(grupo, nome) {
   const caixa = h('div', {class: 'acoes'});
   const chave = grupo + '|' + mes + '|' + nome;
@@ -668,7 +672,12 @@ function botaoPdf(grupo, nome) {
 }
 
 function telaBriefings() {
-  const grupo = h('select', {'aria-label': 'Para quem', onchange: marcarSujo}, ['Todos'].concat(GRUPOS).map(g => h('option', {value: g}, g === 'Todos' ? 'Os dois grupos' : g)));
+  const grupo = h('select', {'aria-label': 'Para quem', onchange: ev => { briefingPara = ev.target.value; marcarSujo(); }},
+    h('option', {value: ''}, 'Escolha quem vai receber'),
+    GRUPOS.map(g => h('optgroup', {label: g}, dados.infs.filter(f => f.grupo === g)
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(f => h('option', {value: f.token}, f.nome)))),
+    h('optgroup', {label: 'Grupo inteiro'}, GRUPOS.map(g => h('option', {value: g}, 'Todo o grupo ' + g)), h('option', {value: 'Todos'}, 'Os dois grupos')));
+  grupo.value = briefingPara;
   const arquivo = h('input', {type: 'file', accept: 'application/pdf,.pdf', 'aria-label': 'PDF do briefing', onchange: marcarSujo});
   const [ano, m] = mes.split('-').map(Number);
   const prazo = h('input', {type: 'date', 'aria-label': 'Prazo de entrega', oninput: marcarSujo});
@@ -681,6 +690,7 @@ function telaBriefings() {
     const b = ev.currentTarget;
     try {
       const pdf = arquivo.files[0] ? await lerPdf(arquivo.files[0]) : null;
+      if (!grupo.value) { toast('Escolha quem vai receber o briefing.', true); return; }
       if (!prazo.value) { toast('Escolha o prazo de entrega.', true); return; }
       b.textContent = 'Publicando…';
       const ok = await acao(b, 'publicarBriefing', [CHAVE, grupo.value, mes, pdf, prazo.value, texto.value, publicar.value, drive.value], 'Briefing publicado');
@@ -695,7 +705,7 @@ function telaBriefings() {
       h('button', {class: 'primario', onclick: publicarAgora}, I('documento'), ' Publicar briefing')),
     h('h3', null, 'Publicados neste mês'),
     dados.briefings.length ? dados.briefings.map(b => h('article', {class: 'bloco'},
-      h('div', {class: 'bloco-topo'}, h('strong', null, b.grupo), b.prazo ? h('span', {class: 'tag amarelo'}, 'Entregar até ' + dataBR(b.prazo)) : null),
+      h('div', {class: 'bloco-topo'}, h('strong', null, nomeAlvo(b.grupo)), b.prazo ? h('span', {class: 'tag amarelo'}, 'Entregar até ' + dataBR(b.prazo)) : null),
       b.pdfnome ? h('p', {class: 'fraco'}, b.pdfnome) : null,
       b.texto ? h('p', {class: 'pre'}, b.texto) : null,
       b.pdfnome ? botaoPdf(b.grupo, b.pdfnome) : null,
@@ -719,7 +729,7 @@ function telaEquipe() {
   const nova = h('input', {type: 'password', placeholder: 'Senha nova (8 ou mais)', 'aria-label': 'Senha nova', autocomplete: 'new-password', oninput: marcarSujo});
   return [
     dados.eu.master ? h('div', {class: 'linha-form'}, novo, h('button', {class: 'primario', onclick: ev => gerar(ev, 'liberarEquipe', novo.value)}, 'Criar acesso'))
-      : h('p', {class: 'fraco'}, 'Só os administradores master criam, removem acessos e trocam senhas de outras pessoas.'),
+      : h('p', {class: 'fraco'}, 'Só os administradores master criam e removem acessos, trocam senhas de outras pessoas e escolhem novos masters.'),
     resultado,
     h('h3', null, 'Quem tem acesso'),
     dados.equipe.map(p => {
@@ -728,6 +738,8 @@ function telaEquipe() {
         h('div', null, h('strong', null, p.nome || 'Ainda não entrou'), h('small', null, p.login + (p.master ? ' · Master' : ''))),
         p.login === dados.eu.email ? h('span', {class: 'tag azul'}, 'Você') : dados.eu.master && h('div', {class: 'acoes'},
           h('button', {class: 'secundario', onclick: ev => gerar(ev, 'novaSenhaEquipe', p.login)}, 'Nova senha'),
+          !p.master && botaoConfirmar('Tornar master', 'Toque de novo para promover', bt => acao(bt, 'definirMaster', [CHAVE, p.login, true], 'Agora é master')),
+          p.master && !p.fixo && botaoConfirmar('Tirar master', 'Toque de novo para tirar', bt => acao(bt, 'definirMaster', [CHAVE, p.login, false], 'Deixou de ser master')),
           !p.master && h('button', {class: 'texto perigo', onclick: ev => {
             if (!conf) { conf = true; ev.currentTarget.textContent = 'Clique de novo para remover'; return; }
             acao(ev.currentTarget, 'removerEquipe', [CHAVE, p.login], 'Acesso removido');
