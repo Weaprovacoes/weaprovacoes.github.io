@@ -541,6 +541,15 @@ function conteudoEntrega(e) {
   ];
 }
 
+// ação que apaga algo: só vale no segundo toque
+function botaoConfirmar(texto, confirmacao, fazer) {
+  let conf = false;
+  return h('button', {class: 'texto perigo', onclick: ev => {
+    if (!conf) { conf = true; ev.currentTarget.textContent = confirmacao; return; }
+    fazer(ev.currentTarget);
+  }}, texto);
+}
+
 function acoesEntrega(e) {
   const area = h('textarea', {placeholder: 'O que precisa ajustar?', 'aria-label': 'Ajustes', oninput: marcarSujo});
   const acoes = h('div', {class: 'acoes'});
@@ -556,6 +565,8 @@ function acoesEntrega(e) {
   }}, h('option', {value: ''}, 'Mudar status'), STATUS.filter(s => s !== e.status).map(s => h('option', {value: s}, s))));
 
   acoes.append(h('button', {class: 'fantasma', onclick: () => { editando[e.id] = !editando[e.id]; render(); }}, I('lapis'), editando[e.id] ? ' Fechar edição' : ' Editar links'));
+  if (dados.eu.master && (e.link || e.status !== 'Aguardando envio'))
+    acoes.append(botaoConfirmar('Cancelar envio', 'Toque de novo para cancelar', b => acao(b, 'cancelarEnvio', [CHAVE, e.id], 'Envio cancelado')));
   let edicao = null;
   if (editando[e.id]) {
     const campo = (nome, valor) => h('input', {type: 'url', value: valor || '', placeholder: nome, 'aria-label': nome, oninput: marcarSujo});
@@ -687,7 +698,8 @@ function telaBriefings() {
       h('div', {class: 'bloco-topo'}, h('strong', null, b.grupo), b.prazo ? h('span', {class: 'tag amarelo'}, 'Entregar até ' + dataBR(b.prazo)) : null),
       b.pdfnome ? h('p', {class: 'fraco'}, b.pdfnome) : null,
       b.texto ? h('p', {class: 'pre'}, b.texto) : null,
-      b.pdfnome ? botaoPdf(b.grupo, b.pdfnome) : null))
+      b.pdfnome ? botaoPdf(b.grupo, b.pdfnome) : null,
+      dados.eu.master ? botaoConfirmar('Apagar briefing', 'Toque de novo para apagar', bt => acao(bt, 'apagarBriefing', [CHAVE, mes, b.grupo], 'Briefing apagado')) : null))
       : h('p', {class: 'fraco'}, 'Nenhum briefing publicado ainda.')
   ];
 }

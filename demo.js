@@ -191,6 +191,20 @@ const fns = {
     if (status === 'Ajustes') avisar(db, e.token, 'Ajuste no ' + e.entrega + ': ' + e.ajustes);
     if (status === 'Aprovado') avisar(db, e.token, 'Seu ' + e.entrega + ' foi aprovado. Pode postar!');
   },
+  cancelarEnvio(db, s, id) {
+    master(db, s);
+    const e = entrega(db, id);
+    Object.assign(e, { status: 'Aguardando envio', link: '', post: '', repost_link: '', ajustes: '', por: '' });
+    db.avisos = db.avisos.filter(a => !(a.token === e.token && (String(a.id || '').startsWith('atraso-' + e.id + '-') ||
+      a.texto.startsWith('Ajuste no ' + e.entrega + ':') || a.texto.startsWith('Seu ' + e.entrega + ' foi aprovado'))));
+  },
+  apagarBriefing(db, s, mes, grupo) {
+    master(db, s);
+    if (!db.briefings.some(b => b.mes === mes && b.grupo === grupo)) throw new Error('Briefing não encontrado.');
+    db.briefings = db.briefings.filter(b => !(b.mes === mes && b.grupo === grupo));
+    const doGrupo = db.infs.filter(f => f.grupo === grupo).map(f => f.token);
+    db.avisos = db.avisos.filter(a => !(doGrupo.includes(a.token) && a.texto.startsWith('Novo briefing disponível')));
+  },
   editarMaterial(db, s, id, link, post, repost) {
     const eu = equipe(db, s);
     if ([link, post, repost].some(u => u && !linkOk(u))) throw new Error('Use links completos (https://...).');
