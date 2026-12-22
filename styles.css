@@ -436,3 +436,6 @@ body.app .largo{min-height:44px}
   .pagina{padding-left:12px;padding-right:12px}
   .entrada{padding:28px 24px}
 }
+/* barra fina enquanto o servidor responde */
+body.carregando::after{content:"";position:fixed;left:0;top:env(safe-area-inset-top);height:3px;width:40%;background:var(--laranja);border-radius:9px;z-index:300;animation:correr 1.1s ease-in-out infinite}
+@keyframes correr{from{transform:translateX(-100%)}to{transform:translateX(260%)}}

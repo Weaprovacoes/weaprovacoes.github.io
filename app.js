@@ -120,13 +120,14 @@ function widget(classe, rotulo, valor, detalhe, ir) {
 }
 
 /* ---------- Comunicação com o Google Apps Script ---------- */
-async function chamar(fn) {
-  const args = Array.prototype.slice.call(arguments, 1);
-  if (DEMO) return window.DEMO.chamar(fn, args);
+const SEM_SINCRONIA = ['dadosEquipe', 'dadosInflu', 'entrar', 'sair', 'lerAvisos', 'sincronizar'];
+let pendentes = 0;
+function ocupando(n) { pendentes += n; document.body.classList.toggle('carregando', pendentes > 0); }
+async function pedir(fn, args) {
   let r;
   try {
     // text/plain evita a checagem prévia (CORS) que o Apps Script não aceita
-    const resp = await fetch(API, { method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({ fn: fn, args: args }) });
+    const resp = await fetch(API, { method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({ fn: fn, args: args }), keepalive: fn === 'sincronizar' });
     r = await resp.json();
   } catch (e) {
     throw new Error('Sem conexão com o servidor. Verifique a internet e tente de novo.');
@@ -134,6 +135,27 @@ async function chamar(fn) {
   if (!r.ok) throw new Error(r.erro);
   return r.dados;
 }
+// atualiza as abas da planilha por fora, sem fazer a pessoa esperar
+function sincronizar(sessao) { if (!DEMO) pedir('sincronizar', [sessao]).catch(() => {}); }
+async function chamar(fn) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  if (DEMO) return window.DEMO.chamar(fn, args);
+  ocupando(1);
+  try {
+    const d = await pedir(fn, args);
+    if (SEM_SINCRONIA.indexOf(fn) < 0) sincronizar(args[0]);
+    return d;
+  } finally { ocupando(-1); }
+}
+
+/* ---------- Última tela guardada no aparelho (abre na hora) ---------- */
+const DADOS_KEY = 'sEDS_dados_' + PAINEL + (DEMO ? '_demo' : '');
+function guardar(d, m, sessao) { try { localStorage.setItem(DADOS_KEY, JSON.stringify({s: sessao.slice(-24), mes: m, d: d})); } catch (e) {} }
+function guardado() {
+  try { const g = JSON.parse(localStorage.getItem(DADOS_KEY)); return g && g.s === CHAVE.slice(-24) && g.mes === mes ? g.d : null; } catch (e) { return null; }
+}
+function esquecer() { try { localStorage.removeItem(DADOS_KEY); } catch (e) {} }
+let versao = 0, ultimaCarga = 0, sincronizou = false;
 function toast(msg, erro) {
   const t = h('div', {class: 'toast' + (erro ? ' err' : ''), role: 'status'}, msg);
   document.body.append(t);
@@ -150,11 +172,16 @@ function avatar(f, classe) {
 async function carregar(silencioso) {
   if (ocupado) return;
   if (MODO === 'nada') { render(); return; }
-  const pedido = mes, sessao = CHAVE;
-  try {
+  const pedido = mes, sessao = CHAVE, minha = versao;
+  if (!dados) {
+    const antes = guardado();
+    if (antes) { dados = antes; render(); silencioso = 'auto'; }
+  }  try {
     const d = MODO === 'admin' ? await chamar('dadosEquipe', sessao, pedido) : await chamar('dadosInflu', sessao, pedido);
-    if (pedido !== mes || sessao !== CHAVE) return;
-    // atualização automática não apaga o que a pessoa começou a digitar
+    if (pedido !== mes || sessao !== CHAVE || minha !== versao) return;
+    ultimaCarga = Date.now();
+    guardar(d, pedido, sessao);
+    if (!sincronizou) { sincronizou = true; if (MODO === 'admin') sincronizar(sessao); }    // atualização automática não apaga o que a pessoa começou a digitar
     if (silencioso === 'auto' && (sujo || digitando())) return;
     dados = d;
     sujo = false;
@@ -167,6 +194,7 @@ async function carregar(silencioso) {
 }
 function encerrar(aviso) {
   definirSessao('');
+  esquecer();
   dados = null; ficha = null; tela = 'painel';
   render();
   if (aviso) toast(aviso, true);
@@ -179,14 +207,14 @@ function sairDaConta() {
 }
 async function acao(btn, fn, args, ok) {
   if (ocupado) return;
-  ocupado = true;
+  ocupado = true; versao++;
   if (btn) btn.disabled = true;
   try {
     await chamar.apply(null, [fn].concat(args));
     if (ok) toast(ok);
     sujo = false;
     ocupado = false;
-    await carregar(true);
+    if (DEMO) await carregar(true); else carregar(true);
     return true;
   } catch (e) {
     toast(msgErro(e), true);
@@ -197,9 +225,11 @@ async function acao(btn, fn, args, ok) {
   }
 }
 function digitando() { const a = document.activeElement; return !!a && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
-setInterval(() => {
-  if (!sujo && !ocupado && !digitando() && !document.hidden && dados) carregar('auto');
-}, 20000);
+function atualizarSozinho() {
+  if (!sujo && !ocupado && !digitando() && !document.hidden && !pendentes && dados) carregar('auto');
+}
+setInterval(atualizarSozinho, 90000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimaCarga > 30000) atualizarSozinho(); });
 
 /* ---------- Estrutura da página ---------- */
 function irPara(t, grupo) {
@@ -288,7 +318,7 @@ function telaLogin() {
   const enviar = async ev => {
     ev.preventDefault();
     const b = ev.target.querySelector('button[type=submit]');
-    b.disabled = true;
+    b.disabled = true; b.textContent = 'Entrando…';
     try { await logar(await chamar('entrar', PAINEL, usuario.value, senha.value)); }
     catch (e) {
       // login da equipe digitado na tela das SuperEDS: entra no painel certo
@@ -297,7 +327,7 @@ function telaLogin() {
       if (sessaoEquipe) { try { localStorage.setItem(chaveDe('equipe'), sessaoEquipe); } catch (x) {} irPainel('equipe'); return; }
       toast(msgErro(e), true);
     }
-    if (b.isConnected) b.disabled = false;
+    if (b.isConnected) { b.disabled = false; b.textContent = 'Entrar'; }
   };
   cartaoEntrada(equipe ? 'We Aprovações · Equipe' : 'We Aprovações', equipe ? 'Painel interno para acompanhar e aprovar.' : 'Entre com o login e a senha que você recebeu.', [
     h('div', {class: 'seg', role: 'group', 'aria-label': 'Quem vai entrar'},
