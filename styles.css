@@ -388,3 +388,6 @@ body.app .topo-acoes select{max-width:150px}
 @keyframes chegar{from{transform:scale(0);opacity:0}to{transform:none;opacity:1}}
 @keyframes dedo{0%{opacity:0;transform:translate(20px,24px)}35%,85%{opacity:1;transform:none}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.intro *{animation:none!important}}
+/* toque duplo nao da zoom; campos com 16px para o iPhone nao aproximar ao digitar */
+html,body,body *{touch-action:manipulation}
+@media (pointer:coarse){input,select,textarea,body.app input,body.app select,body.app textarea{font-size:16px!important}}

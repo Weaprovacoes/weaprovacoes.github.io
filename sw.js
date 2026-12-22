@@ -1,5 +1,5 @@
 // Guarda os arquivos do site para o app abrir rápido. A internet tem prioridade, então atualizações aparecem na hora.
-const CACHE = 'we-v15';
+const CACHE = 'we-v16';
 const ARQUIVOS = ['./', 'index.html', 'equipe.html', 'manifest.json', 'manifest-equipe.json', 'tutorial.js', 'intro.js', 'icones.js', 'styles.css', 'config.js', 'demo.js', 'app.js', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
