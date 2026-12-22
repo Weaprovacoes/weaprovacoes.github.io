@@ -391,3 +391,48 @@ body.app .topo-acoes select{max-width:150px}
 /* toque duplo nao da zoom; campos com 16px para o iPhone nao aproximar ao digitar */
 html,body,body *{touch-action:manipulation}
 @media (pointer:coarse){input,select,textarea,body.app input,body.app select,body.app textarea{font-size:16px!important}}
+
+/* ---------- Respiro e tamanhos no celular ---------- */
+body.app{font-size:14px}
+body.app h1{font-size:24px;letter-spacing:-.02em}
+body.app h2{font-size:20px}
+body.app h3{font-size:16px;margin:24px 0 10px}
+body.app .sub{font-size:13.5px;margin:6px 0 18px}
+body.app .topo{padding:calc(env(safe-area-inset-top) + 10px) 20px 10px}
+body.app .topo-acoes{gap:6px}
+body.app .topo-acoes .quadrado{width:36px}
+body.app button:not(.texto):not(.nome-link){min-height:36px}
+body.app .topo-acoes select{min-height:36px;padding:4px 8px;max-width:118px}
+body.app .pagina{padding:18px 22px calc(env(safe-area-inset-bottom) + 108px)}
+body.app .widgets,body.app .widgets.influ{gap:12px;margin-bottom:18px}
+body.app .widget{min-height:92px;padding:14px 16px;border-radius:22px}
+body.app .widget-valor{font-size:26px}
+body.app .w-passo .widget-valor,body.app .w-briefing .widget-valor{font-size:16px}
+body.app .widget-rotulo{font-size:12.5px}
+body.app .widget-detalhe{font-size:11.5px}
+body.app .anel{width:66px;height:66px;font-size:15px}
+body.app .avatar.grande{width:64px;height:64px;font-size:24px}
+body.app .perfil{gap:14px}
+body.app .painel-vidro{padding:14px 12px 6px;border-radius:22px}
+body.app .bloco{border-radius:20px;padding:16px;margin-bottom:12px}
+body.app details.bloco{padding:0}
+body.app summary{padding:14px 16px}
+body.app .bloco-corpo{padding:0 16px 16px}
+body.app .linha{padding:12px 6px}
+body.app .seg button{font-size:13px}
+body.app .barra{left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom) + 12px)}
+body.app .barra .nav-item{min-height:48px;font-size:10px;padding:4px 2px}
+body.app .barra .nav-icone .ic{width:20px;height:20px}
+body.app .ficha-corpo{padding:8px 22px calc(env(safe-area-inset-bottom) + 30px)}
+body.app .entrada{padding:28px 24px}
+body.app .vidro-login{padding:26px 22px;border-radius:28px}
+body.app .vidro-login h1{font-size:22px}
+body.app .icone{width:60px;height:60px;border-radius:16px}
+body.app .largo{min-height:44px}
+.vidro-login .seg{margin:16px 0 12px}
+@media(max-width:600px){
+  h1{font-size:25px}
+  .casca.com-lateral{padding:14px}
+  .pagina{padding-left:12px;padding-right:12px}
+  .entrada{padding:28px 24px}
+}

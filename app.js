@@ -23,6 +23,17 @@ function definirSessao(sessao) {
   try { if (CHAVE) localStorage.setItem(SESSAO_KEY, CHAVE); else localStorage.removeItem(SESSAO_KEY); } catch (e) {}
 }
 definirSessao(CHAVE);
+const PAINEL_KEY = 'sEDS_painel' + (DEMO ? '_demo' : '');
+const chaveDe = painel => 'sEDS_sessao_' + painel + (DEMO ? '_demo' : '');
+const paginaDe = painel => (painel === 'equipe' ? 'equipe.html' : 'index.html') + location.search;
+function lembrarPainel(painel) { try { localStorage.setItem(PAINEL_KEY, painel); } catch (e) {} }
+function irPainel(painel) { lembrarPainel(painel); location.href = paginaDe(painel); }
+let redirecionando = false;
+try {
+  if (PAINEL === 'menina' && !CHAVE && localStorage.getItem(PAINEL_KEY) === 'equipe' && localStorage.getItem(chaveDe('equipe'))) {
+    redirecionando = true; location.replace(paginaDe('equipe'));
+  }
+} catch (e) {}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ---------- Constantes ---------- */
 const GRUPOS = ['SuperEDS Reality Maxton', 'SuperEDS'];
@@ -223,7 +234,7 @@ function montar(p) {
   const rolagem = anterior ? anterior.scrollTop : 0;
 
   const topo = h('div', {class: 'topo'},
-    h('span', {class: 'trilha'}, APP ? [I(p.icone), ' ', p.trilha] : ['SuperEDS  /  ', p.trilha]),
+    h('span', {class: 'trilha'}, APP ? [I('raio'), ' We'] : ['SuperEDS  /  ', p.trilha]),
     MODO === 'nada' ? null : h('div', {class: 'topo-acoes'}, seletorMes(),
       h('button', {class: 'fantasma quadrado', 'aria-label': 'Atualizar', title: 'Atualizar', onclick: () => { sujo = false; carregar().then(() => toast('Atualizado')); }}, I('atualizar')),
       h('button', {class: 'fantasma quadrado', 'aria-label': 'Tutorial', title: 'Como usar', onclick: () => window.TUTORIAL.abrir(PAINEL)}, I('ajuda')),
@@ -273,16 +284,25 @@ function telaLogin() {
   const usuario = campoForm('text', equipe ? 'Login (ex.: we.equipe01)' : 'Login (ex.: we.nome.sobrenome)',
     {value: login, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', oninput: e => { login = e.target.value; }});
   const senha = campoForm('password', 'Senha', {autocomplete: 'current-password'});
-  const logar = sessao => { try { localStorage.removeItem('sEDS_saiu'); } catch (e) {} definirSessao(sessao); telaCarregando(); return carregar(); };
+  const logar = sessao => { try { localStorage.removeItem('sEDS_saiu'); } catch (e) {} lembrarPainel(PAINEL); definirSessao(sessao); telaCarregando(); return carregar(); };
   const enviar = async ev => {
     ev.preventDefault();
     const b = ev.target.querySelector('button[type=submit]');
     b.disabled = true;
     try { await logar(await chamar('entrar', PAINEL, usuario.value, senha.value)); }
-    catch (e) { toast(msgErro(e), true); }
+    catch (e) {
+      // login da equipe digitado na tela das SuperEDS: entra no painel certo
+      let sessaoEquipe = '';
+      if (!equipe && /incorretos/.test(msgErro(e))) sessaoEquipe = await chamar('entrar', 'equipe', usuario.value, senha.value).catch(() => '');
+      if (sessaoEquipe) { try { localStorage.setItem(chaveDe('equipe'), sessaoEquipe); } catch (x) {} irPainel('equipe'); return; }
+      toast(msgErro(e), true);
+    }
     if (b.isConnected) b.disabled = false;
   };
   cartaoEntrada(equipe ? 'We Aprovações · Equipe' : 'We Aprovações', equipe ? 'Painel interno para acompanhar e aprovar.' : 'Entre com o login e a senha que você recebeu.', [
+    h('div', {class: 'seg', role: 'group', 'aria-label': 'Quem vai entrar'},
+      h('button', {type: 'button', class: equipe ? '' : 'on', onclick: () => { if (equipe) irPainel('menina'); }}, 'SuperEDS'),
+      h('button', {type: 'button', class: equipe ? 'on' : '', onclick: () => { if (!equipe) irPainel('equipe'); }}, 'Equipe')),
     h('form', {onsubmit: enviar}, usuario, senha, h('button', {class: 'primario largo', type: 'submit'}, 'Entrar')),
     h('p', {class: 'fraco'}, 'Esqueceu a senha? Peça uma nova para a equipe.'),
     DEMO && !window.DEMO.semeada() ? h('button', {class: 'secundario largo', onclick: async () => logar(await window.DEMO.contaExemplo(PAINEL))}, 'Entrar com a conta de exemplo') : null,
@@ -779,6 +799,7 @@ function itemInflu(e, ehProxima) {
 // no modo demonstração, o painel das meninas já abre em um perfil de exemplo
 let saiu = false;
 try { saiu = !!localStorage.getItem('sEDS_saiu'); } catch (e) {}
-if (DEMO && PAINEL === 'menina' && !CHAVE && !saiu) window.DEMO.contaExemplo('menina').then(definirSessao).catch(() => {}).then(() => carregar());
+if (redirecionando) {}
+else if (DEMO && PAINEL === 'menina' && !CHAVE && !saiu) window.DEMO.contaExemplo('menina').then(definirSessao).catch(() => {}).then(() => carregar());
 else carregar();
 }
